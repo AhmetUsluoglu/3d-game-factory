@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Game Factory — Playable Starter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b101b; font-family: system-ui, -apple-system, sans-serif; color: #e5e7eb; }
+    #hud {
+      position: fixed; top: 16px; left: 16px; z-index: 10;
+      background: rgba(12, 17, 28, 0.8); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      padding: 12px 16px; min-width: 230px;
+    }
+    #hud h1 { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: #f8fafc; }
+    .row { display: flex; justify-content: space-between; font-size: 12.5px; margin: 4px 0; color: #94a3b8; }
+    .val { font-weight: 700; color: #38bdf8; font-family: ui-monospace, monospace; }
+    #btns {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 6px; flex-wrap: wrap; max-width: 320px; justify-content: flex-end;
+    }
+    button.pill {
+      background: rgba(12, 17, 28, 0.84); color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 8px;
+      padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.pill.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    #controls {
+      position: fixed; bottom: 16px; left: 16px; z-index: 10;
+      background: rgba(12, 17, 28, 0.8); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      padding: 9px 14px; font-size: 12px; color: #cbd5e1;
+      display: flex; gap: 12px; flex-wrap: wrap;
+    }
+    kbd {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 5px; padding: 1px 6px; font-family: ui-monospace, monospace; font-size: 11px; color: #fff;
+    }
+    #win-banner {
+      position: fixed; inset: 0; z-index: 20; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(8, 12, 20, 0.72); backdrop-filter: blur(6px);
+    }
+    #win-card {
+      background: #111827; border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px; padding: 28px 32px; text-align: center; max-width: 340px;
+    }
+    #win-card h2 { font-size: 20px; margin-bottom: 8px; color: #38bdf8; }
+    #win-card p { font-size: 13.5px; color: #94a3b8; margin-bottom: 18px; }
+    #win-card button {
+      background: #2563eb; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 20px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    /* Mobile touch controls */
+    #touch-pad {
+      display: none; position: fixed; bottom: 24px; left: 24px; z-index: 15;
+      width: 116px; height: 116px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+      touch-action: none;
+    }
+    #touch-knob {
+      position: absolute; left: 38px; top: 38px; width: 40px; height: 40px;
+      border-radius: 50%; background: rgba(56, 189, 248, 0.7);
+    }
+    #touch-actions {
+      display: none; position: fixed; bottom: 28px; right: 24px; z-index: 15; gap: 10px;
+    }
+    .tbtn {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(37, 99, 235, 0.78); color: #fff; font-weight: 700; font-size: 12px;
+      border: 1px solid rgba(255,255,255,0.28); touch-action: none;
+    }
+    @media (pointer: coarse) {
+      #controls { display: none; }
+      #touch-pad { display: block; }
+      #touch-actions { display: flex; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1 id="gameTitle">3D Game Factory</h1>
+    <div class="row"><span>Animation</span><span class="val" id="animName">Loading...</span></div>
+    <div class="row"><span>Crystals</span><span class="val" id="score">0 / 8</span></div>
+  </div>
+  <div id="btns"></div>
+  <div id="controls">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span>
+    <span><kbd>Shift</kbd> Run</span>
+    <span><kbd>Space</kbd> Jump</span>
+    <span><kbd>E</kbd> Action</span>
+    <span><kbd>Drag</kbd> Orbit Camera</span>
+  </div>
+  <div id="touch-pad"><div id="touch-knob"></div></div>
+  <div id="touch-actions">
+    <button class="tbtn" id="btn-run">RUN</button>
+    <button class="tbtn" id="btn-jump">JUMP</button>
+  </div>
+  <div id="win-banner">
+    <div id="win-card">
+      <h2>All Crystals Collected!</h2>
+      <p>Your 3D character controller, animations, lighting, and audio are live.</p>
+      <button id="restartBtn">Play Again</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+    // === CUSTOMIZE YOUR GAME HERE ===
+    const GAME_CONFIG = {
+      title: '3D Game Factory — Starter',
+      heroGlb: './assets/hero_animated.glb',
+      useDraco: true,
+      arenaRadius: 26,
+      walkSpeed: 2.7,
+      runSpeed: 6.2,
+      jumpVelocity: 6.4,
+      gravity: 16.5,
+      crystalCount: 8,
+      // Add normalized prop GLBs here: { path: './assets/lantern.glb', x: 5, z: -4, rotY: 0.4 }
+      props: [],
+    };
+    document.getElementById('gameTitle').textContent = GAME_CONFIG.title;
+
+    // Lightweight procedural Web Audio SFX (zero external audio files needed)
+    let audioCtx = null;
+    function playTone(freq, endFreq, dur = 0.14, gainVal = 0.08, type = 'triangle') {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b101b);
+    scene.fog = new THREE.FogExp2(0x0b101b, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 140);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    document.body.appendChild(renderer.domElement);
+
+    // Lighting
+    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.95));
+    const dir = new THREE.DirectionalLight(0xfff4e6, 2.2);
+    dir.position.set(10, 18, 10);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.near = 1;
+    dir.shadow.camera.far = 60;
+    const d = 20;
+    dir.shadow.camera.left = -d; dir.shadow.camera.right = d;
+    dir.shadow.camera.top = d; dir.shadow.camera.bottom = -d;
+    scene.add(dir);
+
+    // Arena floor & grid
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(GAME_CONFIG.arenaRadius + 2, 64),
+      new THREE.MeshStandardMaterial({ color: 0x151c2c, roughness: 0.82, metalness: 0.1 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(GAME_CONFIG.arenaRadius * 2, 52, 0x38bdf8, 0x1e293b);
+    grid.position.y = 0.01;
+    grid.material.opacity = 0.32;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    // Perimeter pillars with simple circle colliders
+    const colliders = [];
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x263147, roughness: 0.65, metalness: 0.25 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const h = 3.2 + (i % 3) * 0.9;
+      const px = Math.cos(a) * 14.5;
+      const pz = Math.sin(a) * 14.5;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, h, 1.2), pillarMat);
+      p.position.set(px, h / 2, pz);
+      p.castShadow = true; p.receiveShadow = true;
+      scene.add(p);
+      colliders.push({ x: px, z: pz, r: 1.05 });
+    }
+
+    // Collectible crystals
+    const crystals = [];
+    const crystalGeo = new THREE.OctahedronGeometry(0.36, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.25, roughness: 0.15, metalness: 0.3
+    });
+    for (let i = 0; i < GAME_CONFIG.crystalCount; i++) {
+      const a = (i / GAME_CONFIG.crystalCount) * Math.PI * 2 + 0.35;
+      const r = 4.6 + (i % 2) * 3.8;
+      const c = new THREE.Mesh(crystalGeo, crystalMat.clone());
+      c.position.set(Math.cos(a) * r, 0.95, Math.sin(a) * r);
+      c.castShadow = true;
+      scene.add(c);
+      crystals.push({ mesh: c, collected: false, phase: i * 0.85 });
+    }
+    let score = 0;
+    const scoreEl = document.getElementById('score');
+    scoreEl.textContent = `0 / ${GAME_CONFIG.crystalCount}`;
+
+    // GLTF + optional Draco loader
+    const loader = new GLTFLoader();
+    if (GAME_CONFIG.useDraco) {
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
+      loader.setDRACOLoader(draco);
+    }
+
+    // Load optional custom props
+    for (const pr of GAME_CONFIG.props) {
+      loader.load(pr.path, (gltf) => {
+        const obj = gltf.scene;
+        obj.position.set(pr.x || 0, pr.y || 0, pr.z || 0);
+        obj.rotation.y = pr.rotY || 0;
+        obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(obj);
+        if (pr.colliderRadius) colliders.push({ x: pr.x || 0, z: pr.z || 0, r: pr.colliderRadius });
+      });
+    }
+
+    // Player & AnimationMixer
+    const player = new THREE.Group();
+    scene.add(player);
+
+    let mixer = null;
+    const actions = {};
+    let currentAction = null;
+    let currentName = 'Idle';
+    let manualOverride = false;
+    let actionLockTimer = 0;
+    const animEl = document.getElementById('animName');
+    const btnsEl = document.getElementById('btns');
+
+    function switchAnim(name, fade = 0.2, loopOnce = false) {
+      if (!actions[name] || (currentName === name && !loopOnce)) return;
+      const next = actions[name];
+      if (loopOnce) {
+        next.setLoop(THREE.LoopOnce, 1);
+        next.clampWhenFinished = true;
+      } else {
+        next.setLoop(THREE.LoopRepeat, Infinity);
+      }
+      next.reset().play();
+      if (currentAction && currentAction !== next) currentAction.crossFadeTo(next, fade, true);
+      currentAction = next;
+      currentName = name;
+      animEl.textContent = name;
+      btnsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.anim === name));
+    }
+
+    loader.load(
+      GAME_CONFIG.heroGlb,
+      (gltf) => {
+        const model = gltf.scene;
+        model.traverse((obj) => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+        player.add(model);
+        mixer = new THREE.AnimationMixer(model);
+
+        for (const clip of gltf.animations) {
+          actions[clip.name] = mixer.clipAction(clip);
+          const btn = document.createElement('button');
+          btn.className = 'pill';
+          btn.dataset.anim = clip.name;
+          btn.textContent = clip.name;
+          btn.addEventListener('click', () => { manualOverride = true; switchAnim(clip.name, 0.2, false); });
+          btnsEl.appendChild(btn);
+        }
+        const startClip = actions['Idle'] ? 'Idle' : gltf.animations[0]?.name;
+        if (startClip) switchAnim(startClip, 0.01, false);
+        else animEl.textContent = 'Static Mesh';
+      },
+      undefined,
+      (err) => { animEl.textContent = 'Load Error (check heroGlb)'; console.error(err); }
+    );
+
+    // Input (Keyboard + Mouse + Mobile Touch)
+    const keys = {};
+    const touchVec = { x: 0, z: 0, run: false };
+    let camYaw = 0, camPitch = 0.36, dragging = false, prevX = 0, prevY = 0;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyE'].includes(e.code)) {
+        manualOverride = false;
+      }
+      if (e.code === 'KeyE' && actions['Attack'] && actionLockTimer <= 0) {
+        actionLockTimer = 0.65;
+        switchAnim('Attack', 0.1, true);
+        playTone(300, 110, 0.16, 0.08, 'sawtooth');
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target === renderer.domElement) { dragging = true; prevX = e.clientX; prevY = e.clientY; }
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      camYaw -= (e.clientX - prevX) * 0.006;
+      camPitch = Math.max(0.12, Math.min(1.15, camPitch + (e.clientY - prevY) * 0.005));
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Mobile virtual joystick
+    const pad = document.getElementById('touch-pad');
+    const knob = document.getElementById('touch-knob');
+    pad.addEventListener('pointermove', (e) => {
+      if (e.buttons === 0) return;
+      const r = pad.getBoundingClientRect();
+      const dx = Math.max(-40, Math.min(40, e.clientX - (r.left + r.width / 2)));
+      const dy = Math.max(-40, Math.min(40, e.clientY - (r.top + r.height / 2)));
+      knob.style.left = `${38 + dx}px`; knob.style.top = `${38 + dy}px`;
+      touchVec.x = dx / 40; touchVec.z = dy / 40; manualOverride = false;
+    });
+    const resetPad = () => { knob.style.left = '38px'; knob.style.top = '38px'; touchVec.x = 0; touchVec.z = 0; };
+    pad.addEventListener('pointerup', resetPad);
+    pad.addEventListener('pointercancel', resetPad);
+    document.getElementById('btn-run').addEventListener('pointerdown', () => { touchVec.run = true; });
+    document.getElementById('btn-run').addEventListener('pointerup', () => { touchVec.run = false; });
+    document.getElementById('btn-jump').addEventListener('pointerdown', () => { keys['Space'] = true; setTimeout(() => { keys['Space'] = false; }, 120); });
+
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      score = 0;
+      scoreEl.textContent = `0 / ${GAME_CONFIG.crystalCount}`;
+      for (const c of crystals) { c.collected = false; c.mesh.visible = true; }
+      player.position.set(0, 0, 0);
+      document.getElementById('win-banner').style.display = 'none';
+    });
+
+    let velY = 0, jumping = false, stepTimer = 0;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      if (mixer) mixer.update(dt);
+      if (actionLockTimer > 0) actionLockTimer -= dt;
+
+      let mx = touchVec.x, mz = touchVec.z;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      const moving = Math.hypot(mx, mz) > 0.12 && actionLockTimer <= 0;
+      const sprinting = moving && (keys['ShiftLeft'] || keys['ShiftRight'] || touchVec.run);
+
+      if (keys['Space'] && !jumping && actionLockTimer <= 0) {
+        jumping = true;
+        velY = GAME_CONFIG.jumpVelocity;
+        switchAnim('Jump', 0.1, true);
+        playTone(220, 440, 0.16, 0.06, 'sine');
+      }
+
+      if (jumping) {
+        player.position.y += velY * dt;
+        velY -= GAME_CONFIG.gravity * dt;
+        if (player.position.y <= 0) {
+          player.position.y = 0; velY = 0; jumping = false;
+          playTone(120, 60, 0.08, 0.05, 'triangle');
+        }
+      }
+
+      if (moving) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+        const moveAngle = Math.atan2(mx, mz) + camYaw;
+        const speed = sprinting ? GAME_CONFIG.runSpeed : GAME_CONFIG.walkSpeed;
+        player.position.x += Math.sin(moveAngle) * speed * dt;
+        player.position.z += Math.cos(moveAngle) * speed * dt;
+
+        // Simple circle collision resolution
+        for (const col of colliders) {
+          const dx = player.position.x - col.x;
+          const dz = player.position.z - col.z;
+          const d2 = Math.hypot(dx, dz);
+          if (d2 < col.r && d2 > 0.001) {
+            player.position.x = col.x + (dx / d2) * col.r;
+            player.position.z = col.z + (dz / d2) * col.r;
+          }
+        }
+        const dist = Math.hypot(player.position.x, player.position.z);
+        if (dist > GAME_CONFIG.arenaRadius) {
+          player.position.x *= GAME_CONFIG.arenaRadius / dist;
+          player.position.z *= GAME_CONFIG.arenaRadius / dist;
+        }
+        let diff = moveAngle - player.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.rotation.y += diff * Math.min(1, dt * 12);
+
+        if (!jumping) {
+          stepTimer -= dt;
+          if (stepTimer <= 0) {
+            playTone(95, 55, 0.045, 0.025, 'triangle');
+            stepTimer = sprinting ? 0.27 : 0.44;
+          }
+        }
+      }
+
+      if (!jumping && actionLockTimer <= 0 && !manualOverride) {
+        if (sprinting && actions['Run']) switchAnim('Run', 0.16);
+        else if (moving && actions['Walk']) switchAnim('Walk', 0.16);
+        else if (actions['Idle']) switchAnim('Idle', 0.22);
+      }
+
+      for (const c of crystals) {
+        if (c.collected) continue;
+        c.mesh.rotation.y += dt * 2.2;
+        c.mesh.position.y = 0.95 + Math.sin(t * 2.5 + c.phase) * 0.18;
+        if (Math.hypot(player.position.x - c.mesh.position.x, player.position.z - c.mesh.position.z) < 1.15) {
+          c.collected = true;
+          c.mesh.visible = false;
+          score += 1;
+          scoreEl.textContent = `${score} / ${GAME_CONFIG.crystalCount}`;
+          playTone(520 + score * 55, 880 + score * 65, 0.18, 0.08, 'sine');
+          if (score === GAME_CONFIG.crystalCount) {
+            document.getElementById('win-banner').style.display = 'flex';
+          }
+        }
+      }
+
+      const camDist = 5.4;
+      const targetPos = new THREE.Vector3(player.position.x, player.position.y + 1.35, player.position.z);
+      const desiredCam = new THREE.Vector3(
+        targetPos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+        targetPos.y + Math.sin(camPitch) * camDist,
+        targetPos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      );
+      camera.position.lerp(desiredCam, Math.min(1, dt * 10));
+      camera.lookAt(targetPos);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
